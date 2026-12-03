@@ -8377,10 +8377,10 @@ MODS.forEach(m=>{
 /* ---------- state ---------- */
 const KEY='cquest-v1';
 const blank={xp:0,quiz:{},prac:{},qb:{},obj:{},fib:{},days:[],unlockAll:false,seen:{},ex:{},name:''};
-let S;try{S=Object.assign({},blank,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){S=Object.assign({},blank)}
+let S;{let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}if(!raw){try{raw=sessionStorage.getItem(KEY)}catch(e){}}try{S=Object.assign({},blank,JSON.parse(raw)||{})}catch(e){S=Object.assign({},blank)}}
 const myName=()=>(typeof NET!=='undefined'&&NET.name)||S.name||'';
 const setName=v=>{S.name=String(v||'').replace(/\s+/g,' ').trim().slice(0,30);save();if(typeof shellUpdate==='function')shellUpdate()};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof pushSync==='function')pushSync()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}try{sessionStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof pushSync==='function')pushSync()};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
 /* ---------- levels, xp ---------- */
@@ -8418,7 +8418,7 @@ const qs=id=>(S.quiz[id]=S.quiz[id]||{best:0,got:{}});
 const ps=id=>(S.prac[id]=S.prac[id]||[]);
 const need=m=>Math.ceil(m.quiz.length*0.75);
 const cleared=m=>qs(m.id).best>=need(m)&&ps(m.id).length>=m.practice.length;
-const unlocked=i=>S.unlockAll||i===0||cleared(MODS[i-1]);
+const unlocked=i=>true;
 function worldPct(m){const q=qs(m.id);const tot=m.quiz.length+m.practice.length;return Math.round((Object.keys(q.got).length+ps(m.id).length)/tot*100)}
 
 /* ---------- badges ---------- */
@@ -8564,7 +8564,7 @@ function home(){
         <button class="stone" ${un?`data-go="w-${m.id}"`:'disabled'} aria-label="World ${i+1}: ${esc(m.t)}${dn?' (cleared)':!un?' (locked)':''}">${dn?'★':esc(TOK[m.id]||'·')}</button>
         <span class="lbl">${esc(m.t)}</span>
         ${cur?`<div class="here ${off>0?'l':''}">${semi()}<span class="bubble">Start here!</span></div>`:''}</div>`}).join('')}</div>`}).join('')}
-    <p class="mute" style="text-align:center;margin:18px auto">${S.unlockAll?'Exam mode is on: every world is open.':'Clear a world (boss quiz 75%+ and all its quests) to unlock the next. Exam close? Turn on Exam mode in Profile.'}</p>
+    <p class="mute" style="text-align:center;margin:18px auto">Every world is open. Jump to any unit you want. The path order is just the suggested route.</p>
     <h2 style="margin-top:34px">More ways to practise</h2>
     <div class="more">
       ${[['exam','5M','#ffd2c2','Exam answers',`${EX5.length} five-mark + ${EX2.length} two-mark answers in KMIT format, with diagrams`],
@@ -8608,7 +8608,7 @@ function world(id){
     ${cleared(m)?'<span class="pill ok" style="margin-left:auto">Cleared</span>':''}</div>
     <div class="seg" role="tablist">${tabs.map(t=>`<button role="tab" aria-selected="${WS.tab===t[0]}" data-wt="${t[0]}">${t[1]}<span class="n ${t[3]?'ok':''}">${t[2]}</span></button>`).join('')}</div>
     <div id="wbody"></div>
-    ${MODS[i+1]?`<div class="row" style="margin-top:30px;justify-content:space-between"><span class="mute">${cleared(m)?'World cleared. On to the next one.':'To clear: boss quiz '+need(m)+'/'+m.quiz.length+' and all '+m.practice.length+' quests.'}</span><button class="btn ${cleared(m)?'acc':'ghost'}" data-go="w-${MODS[i+1].id}" ${unlocked(i+1)?'':'disabled'}>Next world${unlocked(i+1)?'':' (locked)'}</button></div>`:''}
+    ${MODS[i+1]?`<div class="row" style="margin-top:30px;justify-content:space-between"><span class="mute">${cleared(m)?'World cleared. On to the next one.':'To clear: boss quiz '+need(m)+'/'+m.quiz.length+' and all '+m.practice.length+' quests.'}</span><button class="btn ${cleared(m)?'acc':'ghost'}" data-go="w-${MODS[i+1].id}">Next world</button></div>`:''}
   </div></div>`;
   app.querySelectorAll('[data-wt]').forEach(b=>b.onclick=()=>{WS.tab=b.dataset.wt;world(id)});
   const body=document.getElementById('wbody');
@@ -8860,11 +8860,20 @@ function trophies(){
     <div class="row" style="margin-top:10px"><button class="btn acc" data-copy="${esc(report())}">Copy report</button></div>
     <h2 style="margin-top:34px">Settings</h2>
     ${NET.name?'':`<label style="display:block;margin:6px 0 14px"><b>Your name</b><br><input id="pname" maxlength="30" value="${esc(S.name)}" placeholder="your name" style="font:700 20px Kalam,cursive;padding:6px 10px;border:2px solid var(--line);border-radius:var(--wob3);background:var(--card);color:var(--ink);margin-top:6px;width:min(320px,100%)"></label>`}
-    <label class="chk"><input type="checkbox" id="ua" ${S.unlockAll?'checked':''}> Exam mode: unlock every world (for last-minute revision)</label>
+    <h3>Backup your progress</h3>
+    <p class="mute">Progress saves automatically in this browser. To move it to another phone or laptop, or to be extra safe, download a backup file and load it there.</p>
+    <div class="row" style="margin:8px 0 6px"><button class="btn acc" id="bkdl">Download backup</button><button class="btn" id="bkcp">Copy backup code</button><label class="btn ghost" style="cursor:pointer">Load backup file<input type="file" id="bkfile" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+    <details style="margin:6px 0 14px"><summary>Paste a backup code instead</summary><textarea id="bktxt" class="report" style="min-height:90px" placeholder="paste your backup code here"></textarea><button class="btn" id="bkload" style="margin-top:6px">Restore from code</button></details>
     <div class="row" style="margin-top:12px"><button class="btn ghost" id="reset">Reset all progress</button></div>
   </div></div>`;
   const pn=document.getElementById('pname');if(pn)pn.onchange=()=>{setName(pn.value);toast('Name saved')};
-  document.getElementById('ua').onchange=e=>{S.unlockAll=e.target.checked;save();toast(S.unlockAll?'Exam mode ON: every world is open':'Exam mode OFF')};
+  const bk=()=>btoa(unescape(encodeURIComponent(JSON.stringify({cq:1,t:Date.now(),s:S}))));
+  const restore=txt=>{try{txt=String(txt).trim();let o;try{o=JSON.parse(txt)}catch(e){o=JSON.parse(decodeURIComponent(escape(atob(txt))))}const R=o&&o.s?o.s:o;if(!R||typeof R.xp!=='number')throw 0;
+    if(typeof mergeState==='function')mergeState(R);else S=Object.assign({},blank,R);if(!S.name&&R.name)S.name=R.name;S.badges=[...new Set([...(S.badges||[]),...(R.badges||[])])];save();toast('Progress restored: '+S.xp+' XP');trophies();shellUpdate()}catch(e){toast('That backup could not be read. Use the file or code from "Download backup".')}};
+  document.getElementById('bkdl').onclick=()=>{if(window.claude&&typeof window.claude.use==='function'){document.getElementById('bkcp').click();return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bk()],{type:'text/plain'}));a.download='c-quest-backup-'+today()+'.txt';document.body.appendChild(a);a.click();a.remove();toast('Backup downloaded')};
+  document.getElementById('bkcp').onclick=()=>{const c=bk();(navigator.clipboard?navigator.clipboard.writeText(c):Promise.reject()).then(()=>toast('Backup code copied. Paste it somewhere safe (like WhatsApp to yourself).'),()=>{const ta=document.getElementById('bktxt');ta.value=c;ta.closest('details').open=true;ta.select();toast('Copy the code from the box')})};
+  document.getElementById('bkfile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(restore)};
+  document.getElementById('bkload').onclick=()=>restore(document.getElementById('bktxt').value);
   document.getElementById('reset').onclick=()=>{
     const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="card"><h2>Reset everything?</h2><p>XP, levels, badges, streak and all ticks will be wiped from this browser. This can't be undone.</p><div class="row"><button class="btn acc" id="yes">Yes, reset</button><button class="btn ghost" id="no">Cancel</button></div></div>`;document.body.appendChild(m);
     m.querySelector('#no').onclick=()=>m.remove();m.querySelector('#yes').onclick=()=>{S=Object.assign({},blank,{badges:[]});save();m.remove();location.hash='';home()}};
@@ -9053,7 +9062,7 @@ function blitzTick(){
 }
 
 /* ================= ONLINE (claude.ai link only) ================= */
-const NET={ready:false,db:null,user:null,room:null,sample:null,uid:null,canWrite:false,names:{}};
+const NET={loaded:false,ready:false,db:null,user:null,room:null,sample:null,uid:null,canWrite:false,names:{}};
 async function netInit(){
   if(!window.claude||typeof window.claude.use!=='function'){NET.ready=true;return}
   const [db,user,room,sample]=await Promise.all(['db','user','room','sample'].map(n=>window.claude.use(n).catch(()=>null)));
@@ -9063,8 +9072,9 @@ async function netInit(){
   NET.ready=true;
   if(db&&NET.uid){
     try{const snap=await db.doc('data/users/'+NET.uid+'/progress').get();
-      if(snap.exists&&snap.data().state){mergeState(snap.data().state);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}checkBadges();route()}
-    }catch(e){}
+      if(snap.exists&&snap.data().state){const nm=S.name;mergeState(snap.data().state);if(!nm&&snap.data().state.name)S.name=snap.data().state.name;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}checkBadges();route()}
+      NET.loaded=true;
+    }catch(e){NET.loaded=false}
     pushSync();
   }
   route();
@@ -9081,8 +9091,8 @@ function mergeState(R){
   if(R.arc){const a=S.arc,b=R.arc;a.pred=U(a.pred,b.pred);a.bug=U(a.bug,b.bug);a.par=U(a.par,b.par);a.blitz=Math.max(a.blitz||0,b.blitz||0);a.won=Math.max(a.won||0,b.won||0);a.battles=Math.max(a.battles||0,b.battles||0);if((b.blitzDay||'')>(a.blitzDay||''))a.blitzDay=b.blitzDay}
 }
 let syncT=null,syncing=false,lastSync='',lastBoard='';
-function pushSync(){
-  if(!NET.db||!NET.uid)return;
+function pushSync(now){
+  if(!NET.db||!NET.uid||!NET.loaded)return;
   clearTimeout(syncT);
   syncT=setTimeout(async()=>{
     if(syncing){pushSync();return}
@@ -9097,8 +9107,10 @@ function pushSync(){
       }
     }catch(e){if(e&&e.code==='invalid_argument')NET.canWrite=false}
     syncing=false;
-  },2500);
+  },now?0:1200);
 }
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')pushSync(true)});
+addEventListener('pagehide',()=>pushSync(true));
 async function names(ids){
   ids=ids.filter(id=>id&&!(id in NET.names));
   if(ids.length&&NET.user){try{const ps=await NET.user.profiles(ids);for(const id of ids)NET.names[id]=(ps[id]&&ps[id].name)||''}catch(e){}}
